@@ -1,0 +1,130 @@
+# gitunstuck
+
+Explain why git refuses, and the exact way out.
+
+Git gets stuck in states it does not explain well: a merge stopped on a
+conflict three commands ago, a `index.lock` left by a crashed process, a
+detached HEAD where `pull` quietly stops working, a rebase that has been
+"in progress" since yesterday. `gitunstuck` inspects the repository, says
+what state it is in, why git refuses to move, and prints the exact commands
+to abort or continue - for your repository, not for a tutorial.
+
+## Install
+
+```sh
+npm install -g gitunstuck
+# or run it from the repo
+node src/cli.ts /path/to/repo
+```
+
+Requires Node 24 or newer and `git` on PATH.
+
+## Usage
+
+```
+gitunstuck [path] [--fix]
+```
+
+| Option | Meaning |
+| --- | --- |
+| `[path]` | Repository or any directory inside it. Defaults to the current directory. |
+| `--fix` | Run only the fixes that cannot lose work (see below). |
+| `--help`, `-h` | Show help. |
+
+Exit codes: `0` nothing left to fix, `1` problems found, `2` usage error or
+not a git repository.
+
+## What it detects
+
+- **Detached HEAD** - HEAD is on a commit, not a branch.
+- **Merge, rebase, cherry-pick or revert in progress** - including how many
+  files are still conflicted, with abort / continue / skip commands.
+- **`index.lock`** - every command that writes the index fails while it
+  exists.
+- **Unresolved conflicts** outside of a stopped operation.
+- **Divergent branches** - your branch and its upstream both moved, with
+  explicit `--rebase` and `--no-rebase` choices instead of whatever your
+  `pull.rebase` setting does.
+- **Untracked files a pull would overwrite** - files that are untracked
+  locally but tracked upstream, the classic "untracked working tree files
+  would be overwritten".
+- **Submodules** - not initialized, checked out at a different commit, or
+  conflicted.
+- **Unborn branch** - a repository with no commits yet.
+
+## `--fix` runs only what cannot lose work
+
+After printing every finding, `--fix` runs these and only these:
+
+1. delete a stale `index.lock` **only when no git process is running**;
+2. `git submodule update --init --recursive` for uninitialized submodules;
+3. `git switch <branch>` for a detached HEAD whose working tree is clean and
+   whose commit is already contained in that branch.
+
+It never aborts a merge, rebase or cherry-pick, never discards changes and
+never resolves a conflict for you - those need your judgement, so the exact
+commands are printed instead.
+
+## Example
+
+```
+$ gitunstuck
+
+gitunstuck: C:\work\demo
+2 problems found
+
+[1] rebase in progress (1 conflicted file)
+    why: A rebase is stopped on a conflict...
+    abort (back to where the rebase started):
+      git rebase --abort
+    continue (after git add):
+      git add -A && git -c core.editor=true rebase --continue
+    skip this commit:
+      git rebase --skip
+
+[2] index.lock exists
+    why: Every git command that writes the index will fail...
+    delete the lock if no git process is running:
+      rm "C:/work/demo/.git/index.lock"
+```
+
+## Limits (honest ones)
+
+- It reports the state of one repository; nested submodule repositories are
+  only summarized through `git submodule status`.
+- Untracked-overwrite detection compares untracked files with the upstream
+  tree. It cannot predict overwrites from a merge of a branch that is not your
+  upstream.
+- `index.lock` may belong to a git process that is still running. `--fix`
+  checks for a running `git` process first, but there is a small race between
+  that check and the delete.
+- The conflict list comes from the index (`git diff --diff-filter=U`), not
+  from reading files, so a file you resolved but did not `git add` still
+  counts as conflicted.
+
+## Layout
+
+```
+src/
+  args.ts     argument parsing and --help
+  git.ts      git runner (injectable)
+  inspect.ts  reads the repository state
+  diagnose.ts state -> findings with exact commands (pure)
+  fix.ts      the conservative --fix set
+  format.ts   human-readable output
+  main.ts     orchestration
+  cli.ts      entry point
+test/         node:test suites, incl. real temporary repositories
+test-support/ helpers that build throwaway git repos
+```
+
+## Development
+
+```sh
+npm test          # node --test (uses real git in temporary directories)
+node src/cli.ts --help
+```
+
+## License
+
+MIT

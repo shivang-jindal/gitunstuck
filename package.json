@@ -1,0 +1,34 @@
+{
+  "name": "gitunstuck",
+  "version": "0.1.0",
+  "description": "Explain why git refuses, and the exact way out. Detects stuck repository states and prints safe resolution commands. Zero dependencies.",
+  "type": "module",
+  "bin": {
+    "gitunstuck": "src/cli.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test",
+    "test:watch": "node --test --watch test/"
+  },
+  "keywords": [
+    "git",
+    "detached-head",
+    "merge-conflict",
+    "rebase",
+    "index-lock",
+    "cli"
+  ],
+  "author": "Shivang Jindal",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shivang-jindal/gitunstuck.git"
+  }
+}
