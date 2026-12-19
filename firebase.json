@@ -1,0 +1,7 @@
+﻿{
+  "hosting": {
+    "target": "gitunstuck",
+    "public": "site",
+    "ignore": ["firebase.json", "**/.*"]
+  }
+}
