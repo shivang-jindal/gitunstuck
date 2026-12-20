@@ -22,13 +22,14 @@ Requires Node 24 or newer and `git` on PATH.
 ## Usage
 
 ```
-gitunstuck [path] [--fix]
+gitunstuck [path] [--fix] [--json]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `[path]` | Repository or any directory inside it. Defaults to the current directory. |
 | `--fix` | Run only the fixes that cannot lose work (see below). |
+| `--json` | Print one machine-readable report (`root`, `problemCount`, `findings`, `fixes`) instead of the text output. |
 | `--help`, `-h` | Show help. |
 
 Exit codes: `0` nothing left to fix, `1` problems found, `2` usage error or
@@ -86,6 +87,28 @@ gitunstuck: C:\work\demo
     why: Every git command that writes the index will fail...
     delete the lock if no git process is running:
       rm "C:/work/demo/.git/index.lock"
+```
+
+Machine-readable, for scripts and editors:
+
+```sh
+gitunstuck --json --fix
+```
+
+```json
+{
+  "root": "C:/work/demo",
+  "problemCount": 1,
+  "findings": [
+    {
+      "id": "detached-head",
+      "title": "detached HEAD at 1a2b3c4",
+      "why": "HEAD points at a commit, not a branch...",
+      "commands": [{ "label": "return to the branch that contains this commit (main)", "text": "git switch main" }]
+    }
+  ],
+  "fixes": [{ "id": "detached-head", "status": "fixed", "detail": "switched back to main" }]
+}
 ```
 
 ## Limits (honest ones)

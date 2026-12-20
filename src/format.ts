@@ -1,6 +1,18 @@
 import type { Finding } from "./diagnose.ts";
 import type { FixOutcome } from "./fix.ts";
 
+export interface JsonReport {
+  root: string;
+  problemCount: number;
+  findings: Finding[];
+  fixes: FixOutcome[];
+}
+
+export function formatJson(root: string, findings: Finding[], fixes: FixOutcome[]): string {
+  const report: JsonReport = { root, problemCount: findings.length, findings, fixes };
+  return JSON.stringify(report, null, 2);
+}
+
 export function formatFindings(root: string, findings: Finding[]): string {
   if (findings.length === 0) return `gitunstuck: ${root}\nNo problems found. Git is not stuck here.`;
 

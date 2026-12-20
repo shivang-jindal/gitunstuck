@@ -88,4 +88,35 @@ describe("main", () => {
     assert.equal(main(["--help"], h.deps), 0);
     assert.match(h.out(), /Usage:/);
   });
+
+  it("emits a JSON report for a detached HEAD", () => {
+    const repo = makeRepo();
+    git(repo, "checkout", "--detach");
+    const h = harness();
+    assert.equal(main([repo, "--json"], h.deps), 1);
+    const report = JSON.parse(h.out());
+    assert.equal(report.problemCount, report.findings.length);
+    assert.equal(report.findings[0].id, "detached-head");
+    assert.ok(Array.isArray(report.findings[0].commands));
+    assert.deepEqual(report.fixes, []);
+  });
+
+  it("includes fix outcomes in the JSON report with --fix", () => {
+    const repo = makeRepo();
+    git(repo, "checkout", "--detach");
+    const h = harness();
+    assert.equal(main([repo, "--json", "--fix"], h.deps), 0);
+    const report = JSON.parse(h.out());
+    assert.equal(report.fixes[0].id, "detached-head");
+    assert.equal(report.fixes[0].status, "fixed");
+  });
+
+  it("emits an empty JSON report on a clean repository", () => {
+    const repo = makeRepo();
+    const h = harness();
+    assert.equal(main([repo, "--json"], h.deps), 0);
+    const report = JSON.parse(h.out());
+    assert.equal(report.problemCount, 0);
+    assert.deepEqual(report.findings, []);
+  });
 });

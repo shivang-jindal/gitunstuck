@@ -4,7 +4,12 @@ import { parseArgs, UsageError } from "../src/args.ts";
 
 describe("parseArgs", () => {
   it("defaults to the current directory without --fix", () => {
-    assert.deepEqual(parseArgs([], "/work"), { path: "/work", fix: false, help: false });
+    assert.deepEqual(parseArgs([], "/work"), { path: "/work", fix: false, json: false, help: false });
+  });
+
+  it("takes --json", () => {
+    assert.equal(parseArgs(["--json"], "/work").json, true);
+    assert.equal(parseArgs(["", "--json"], "/work").json, true);
   });
 
   it("takes a path", () => {

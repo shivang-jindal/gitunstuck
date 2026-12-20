@@ -8,7 +8,8 @@ import { inspectRepo, NotARepoError } from "./inspect.ts";
 import type { RepoState } from "./inspect.ts";
 import { diagnose } from "./diagnose.ts";
 import { applyFixes } from "./fix.ts";
-import { formatFindings, formatFixOutcomes } from "./format.ts";
+import { formatFindings, formatFixOutcomes, formatJson } from "./format.ts";
+import type { FixOutcome } from "./fix.ts";
 
 export interface MainDeps {
   platform: NodeJS.Platform;
@@ -79,13 +80,19 @@ export function main(argv: string[], overrides: Partial<MainDeps> = {}): number 
   }
 
   const findings = diagnose(state);
-  deps.log(formatFindings(state.root, findings));
 
   let remaining = findings.length;
+  let outcomes: FixOutcome[] = [];
   if (options.fix && findings.length > 0) {
-    const outcomes = applyFixes(findings, state, { ...deps, root: state.root, gitDir: state.gitDir });
-    deps.log(formatFixOutcomes(outcomes));
+    outcomes = applyFixes(findings, state, { ...deps, root: state.root, gitDir: state.gitDir });
     remaining = findings.filter((finding) => !outcomes.some((outcome) => outcome.id === finding.id && outcome.status === "fixed")).length;
+  }
+
+  if (options.json) {
+    deps.log(formatJson(state.root, findings, outcomes));
+  } else {
+    deps.log(formatFindings(state.root, findings));
+    if (options.fix && findings.length > 0) deps.log(formatFixOutcomes(outcomes));
   }
 
   return remaining === 0 ? 0 : 1;
