@@ -7,8 +7,9 @@ import type { GitRunner } from "./git.ts";
 import { inspectRepo, NotARepoError } from "./inspect.ts";
 import type { RepoState } from "./inspect.ts";
 import { diagnose } from "./diagnose.ts";
+import { explain } from "./explain.ts";
 import { applyFixes } from "./fix.ts";
-import { formatFindings, formatFixOutcomes, formatJson } from "./format.ts";
+import { formatExplainJson, formatExplanations, formatFindings, formatFixOutcomes, formatJson } from "./format.ts";
 import type { FixOutcome } from "./fix.ts";
 
 export interface MainDeps {
@@ -66,6 +67,13 @@ export function main(argv: string[], overrides: Partial<MainDeps> = {}): number 
   if (options.help) {
     deps.log(HELP);
     return 0;
+  }
+
+  if (options.explain) {
+    const text = options.explain.join(" ");
+    const explanations = explain(text);
+    deps.log(options.json ? formatExplainJson(text, explanations) : formatExplanations(explanations));
+    return explanations.length > 0 ? 0 : 1;
   }
 
   let state: RepoState;

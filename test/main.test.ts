@@ -83,6 +83,28 @@ describe("main", () => {
     assert.match(h.err(), /unknown option/);
   });
 
+  it("explains a pasted error without needing a repository", () => {
+    const h = harness();
+    assert.equal(main(["explain", "fatal: Unable to create '.git/index.lock': File exists."], h.deps), 0);
+    assert.match(h.out(), /stale index\.lock/);
+    assert.match(h.out(), /index\.lock/);
+  });
+
+  it("prints the fallback and exits 1 when nothing matches", () => {
+    const h = harness();
+    assert.equal(main(["explain", "some entirely unknown failure"], h.deps), 1);
+    assert.match(h.out(), /No known pattern matched/);
+  });
+
+  it("emits explain results as JSON", () => {
+    const h = harness();
+    assert.equal(main(["explain", "--json", "fatal: not a git repository"], h.deps), 0);
+    const report = JSON.parse(h.out());
+    assert.equal(report.matchCount, 1);
+    assert.equal(report.explanations[0].id, "not-a-repo");
+    assert.match(report.input, /not a git repository/);
+  });
+
   it("prints help and exits 0", () => {
     const h = harness();
     assert.equal(main(["--help"], h.deps), 0);

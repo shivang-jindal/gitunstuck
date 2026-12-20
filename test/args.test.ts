@@ -4,7 +4,7 @@ import { parseArgs, UsageError } from "../src/args.ts";
 
 describe("parseArgs", () => {
   it("defaults to the current directory without --fix", () => {
-    assert.deepEqual(parseArgs([], "/work"), { path: "/work", fix: false, json: false, help: false });
+    assert.deepEqual(parseArgs([], "/work"), { path: "/work", fix: false, json: false, help: false, explain: null });
   });
 
   it("takes --json", () => {
@@ -32,5 +32,22 @@ describe("parseArgs", () => {
   it("lets --help through", () => {
     assert.equal(parseArgs(["--help"], "/work").help, true);
     assert.equal(parseArgs(["-h"], "/work").help, true);
+  });
+
+  it("collects the text after explain, including dash tokens", () => {
+    assert.deepEqual(parseArgs(["explain", "fatal:", "not", "a", "git", "repository"], "/work").explain, ["fatal:", "not", "a", "git", "repository"]);
+    assert.deepEqual(parseArgs(["explain", "error: unknown option '--foo'"], "/work").explain, ["error: unknown option '--foo'"]);
+    assert.deepEqual(parseArgs(["explain", "--", "-x"], "/work").explain, ["--", "-x"]);
+  });
+
+  it("keeps --json working with explain", () => {
+    const options = parseArgs(["explain", "--json", "fatal: index.lock exists"], "/work");
+    assert.equal(options.json, true);
+    assert.deepEqual(options.explain, ["fatal: index.lock exists"]);
+  });
+
+  it("requires text after explain and rejects --fix there", () => {
+    assert.throws(() => parseArgs(["explain"], "/work"), /explain needs the error text/);
+    assert.throws(() => parseArgs(["explain", "--fix", "fatal: nope"], "/work"), /--fix does not apply to explain/);
   });
 });

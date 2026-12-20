@@ -2,12 +2,70 @@
 
 Explain why git refuses, and the exact way out.
 
-Git gets stuck in states it does not explain well: a merge stopped on a
-conflict three commands ago, a `index.lock` left by a crashed process, a
-detached HEAD where `pull` quietly stops working, a rebase that has been
-"in progress" since yesterday. `gitunstuck` inspects the repository, says
-what state it is in, why git refuses to move, and prints the exact commands
-to abort or continue - for your repository, not for a tutorial.
+## What it solves
+
+Git gets stuck in states it does not explain well:
+
+- a merge stopped on a conflict three commands ago
+- `fatal: Unable to create '.../.git/index.lock': File exists` after a crashed process
+- a detached HEAD where `git pull` quietly stops working
+- a rebase that has been "in progress" since yesterday
+- `! [rejected] main -> main (non-fast-forward)` on push
+
+`gitunstuck` inspects the repository, says what state it is in, why git
+refuses to move, and prints the exact commands to abort or continue - for your
+repository, not for a tutorial. And when you only have an error message (from a
+log, a CI run, a teammate), `gitunstuck explain` matches it against known git
+failures and prints the fix.
+
+## Before / after
+
+Before - git says no, and the message hides the cause:
+
+```
+$ git pull
+error: Your local changes to the following files would be overwritten by merge:
+        src/app.ts
+Please commit your changes or stash them before you merge.
+Aborting
+```
+
+After - the state is named and the way out is spelled out:
+
+```
+$ gitunstuck
+gitunstuck: C:\work\demo
+1 problem found
+
+[1] detached HEAD at 1a2b3c4
+    why: HEAD points at a commit, not a branch. New commits are not on any branch, and 'git pull' has no upstream to talk to.
+    return to the branch that contains this commit (main):
+      git switch main
+    keep this commit on a new branch:
+      git switch -c gitunstuck-1a2b3c4
+```
+
+Or explain the message you already have:
+
+```
+$ gitunstuck explain "fatal: Unable to create '.git/index.lock': File exists."
+[1] a stale index.lock is blocking every write
+    why: Git creates index.lock while it writes the index. If a git process crashed, the file stays behind and every command that touches the index fails with "File exists".
+    remove the lock only when nothing is running:
+      rm -f "$(git rev-parse --git-dir)/index.lock"
+```
+
+## When to use it
+
+- A merge, rebase, cherry-pick or revert is stopped and you are not sure
+  whether to continue, skip or abort.
+- Every git command fails with `index.lock` / `File exists`.
+- You are on a detached HEAD and `pull` or `push` stopped working.
+- `git pull` refuses because branches diverged or untracked files would be
+  overwritten.
+- You have an error message but no idea what caused it: `gitunstuck explain`.
+- Before running `git reset --hard` or `git clean -fd` - it tells you what
+  state you are actually in.
 
 ## Install
 
@@ -23,17 +81,19 @@ Requires Node 24 or newer and `git` on PATH.
 
 ```
 gitunstuck [path] [--fix] [--json]
+gitunstuck explain <text...> [--json]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `[path]` | Repository or any directory inside it. Defaults to the current directory. |
 | `--fix` | Run only the fixes that cannot lose work (see below). |
-| `--json` | Print one machine-readable report (`root`, `problemCount`, `findings`, `fixes`) instead of the text output. |
+| `--json` | Print one machine-readable report (`root`, `problemCount`, `findings`, `fixes`) instead of the text output. With `explain`: `input`, `matchCount`, `explanations`. |
 | `--help`, `-h` | Show help. |
 
-Exit codes: `0` nothing left to fix, `1` problems found, `2` usage error or
-not a git repository.
+Exit codes: `0` nothing left to fix (`explain`: a pattern matched), `1`
+problems found (`explain`: nothing matched), `2` usage error or not a git
+repository.
 
 ## What it detects
 
@@ -52,6 +112,35 @@ not a git repository.
 - **Submodules** - not initialized, checked out at a different commit, or
   conflicted.
 - **Unborn branch** - a repository with no commits yet.
+
+## `explain`: the error message, decoded
+
+`gitunstuck explain <text...>` does not touch the repository, so it works in a
+CI log or any directory. It matches the pasted text against known failures and
+prints every hit with a why and the commands that fix it:
+
+- not a git repository
+- stale `index.lock`
+- merge conflict / stopped rebase
+- local changes blocking checkout, merge or pull
+- untracked files a pull would overwrite
+- detached HEAD
+- rejected push (`non-fast-forward`)
+- divergent branches
+- SSH key / token / remote authentication failures
+- wrong or missing remote
+- unrelated histories
+- unborn branch
+- pathspec typos
+- hooks that declined a commit
+- protected branches
+- a branch without an upstream
+- dubious ownership
+- damaged object database
+- CRLF/LF line-ending warnings
+
+Quote the message, or just paste it - the words are joined back together.
+`--json` gives `{ input, matchCount, explanations }` for editors and scripts.
 
 ## `--fix` runs only what cannot lose work
 
@@ -124,6 +213,9 @@ gitunstuck --json --fix
 - The conflict list comes from the index (`git diff --diff-filter=U`), not
   from reading files, so a file you resolved but did not `git add` still
   counts as conflicted.
+- `explain` is a pattern matcher over known messages, not a language model:
+  a rewritten or localized git message may not match, and it may report
+  several explanations for one paste when the text contains several symptoms.
 
 ## Layout
 
@@ -133,6 +225,7 @@ src/
   git.ts      git runner (injectable)
   inspect.ts  reads the repository state
   diagnose.ts state -> findings with exact commands (pure)
+  explain.ts  pasted git error -> known causes and fixes (pure)
   fix.ts      the conservative --fix set
   format.ts   human-readable output
   main.ts     orchestration

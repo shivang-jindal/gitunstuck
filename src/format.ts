@@ -1,5 +1,6 @@
 import type { Finding } from "./diagnose.ts";
 import type { FixOutcome } from "./fix.ts";
+import type { Explanation } from "./explain.ts";
 
 export interface JsonReport {
   root: string;
@@ -38,5 +39,40 @@ export function formatFixOutcomes(outcomes: FixOutcome[]): string {
   for (const outcome of outcomes) {
     lines.push(`  ${outcome.status.padEnd(7)} ${outcome.id}: ${outcome.detail}`);
   }
+  return lines.join("\n");
+}
+
+export interface ExplainReport {
+  input: string;
+  matchCount: number;
+  explanations: Explanation[];
+}
+
+export function formatExplainJson(input: string, explanations: Explanation[]): string {
+  const report: ExplainReport = { input, matchCount: explanations.length, explanations };
+  return JSON.stringify(report, null, 2);
+}
+
+export function formatExplanations(explanations: Explanation[]): string {
+  if (explanations.length === 0) {
+    return [
+      "No known pattern matched that text.",
+      "Paste the full error, not just the last line: git usually says why above the \"fatal:\" line.",
+      "Then check the repository itself:",
+      "  git status",
+      "  gitunstuck",
+    ].join("\n");
+  }
+
+  const lines: string[] = [];
+  explanations.forEach((explanation, index) => {
+    lines.push(`[${index + 1}] ${explanation.title}`);
+    lines.push(`    why: ${explanation.why}`);
+    for (const command of explanation.commands) {
+      lines.push(`    ${command.label}:`);
+      lines.push(`      ${command.text}`);
+    }
+    if (index < explanations.length - 1) lines.push("");
+  });
   return lines.join("\n");
 }
